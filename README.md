@@ -2,9 +2,15 @@
 
 <p align="center"><strong>What changed in your coding agents, and what can you do differently?</strong></p>
 
-You want quick code reviews to run without spinning up extra agents. Can you change the shared script today?
+Coding agents can ship several updates in a day. Even if you work alone on one laptop, you can spend the afternoon building a workaround for a bug that was fixed this morning.
 
-Two versions of Codex printed identical `--help`. One would reject the new command before the review even started.
+**Unflagged checks which version you're running and explains what changed in the releases you've missed.** It helps you decide whether to update, which workarounds you can drop and what to test first.
+
+## When the same script runs on different machines
+
+Your laptop might have the latest version of Codex while your build server still runs last week's version. Teams managing a fleet can [collect a report from each machine](docs/integration.md) before changing a shared script.
+
+Say you want quick code reviews to run without starting extra agents. We checked two versions of Codex. Both printed identical `--help`, but only the newer one accepted the flag to turn off delegation.
 
 ```text
 $ unflagged demo
