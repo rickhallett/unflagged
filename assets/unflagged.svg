@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="164" viewBox="0 0 840 164" role="img" aria-labelledby="title">
+  <title id="title">Unflagged</title>
+  <defs>
+    <linearGradient id="ink" x2="1" y2=".3">
+      <stop stop-color="#18253a"/><stop offset="1" stop-color="#101725"/>
+    </linearGradient>
+    <linearGradient id="signal" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#ffda91"/><stop offset="1" stop-color="#ff794e"/>
+    </linearGradient>
+    <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r=".9" fill="#a8cce5" opacity=".16"/>
+    </pattern>
+  </defs>
+  <rect width="840" height="164" rx="18" fill="url(#ink)"/>
+  <rect width="840" height="164" rx="18" fill="url(#grid)"/>
+  <g fill="none" stroke="#7595b5" stroke-linecap="round" opacity=".44">
+    <path d="M0 95H57Q68 95 75 88L94 69Q101 62 112 62H165M0 115H68Q80 115 88 107L105 90Q113 82 126 82H148M0 75H46Q58 75 65 68L81 52Q91 42 103 42H135"/>
+    <path d="M677 101H708Q721 101 730 92L750 72Q759 63 772 63H840M700 121H719Q732 121 741 112L761 92Q770 83 783 83H840M699 81H705Q711 81 719 73L740 52Q749 43 762 43H840"/>
+  </g>
+  <g fill="#ffac72"><circle cx="165" cy="62" r="3"/><circle cx="677" cy="101" r="3"/></g>
+  <g transform="translate(218 31)">
+    <path d="M-21 80H4M-9 95H-1" stroke="#8cabc6" stroke-width="5" stroke-linecap="round"/>
+    <path d="M5 97L21 9" stroke="#f6f5ed" stroke-width="6" stroke-linecap="round"/>
+    <path d="M30 9 C53 -3 71 27 99 12 L72 39 90 59 C63 74 47 41 21 56Z" fill="url(#signal)"/>
+    <path d="M38 28l13 2m9 3 12 3" stroke="#192238" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <text x="333" y="103" fill="#fff8ee" font-family="Helvetica Neue,Arial,sans-serif" font-size="66" font-weight="700" letter-spacing="-2.7">Unflagged</text>
+</svg>
