@@ -101,8 +101,6 @@ pub fn review_with_config(
         .arg("--sandbox")
         .arg("read-only")
         .arg("--ignore-user-config")
-        .arg("--ignore-rules")
-        .arg("--no-subagents")
         .arg("--skip-git-repo-check")
         .arg("--color")
         .arg("never")

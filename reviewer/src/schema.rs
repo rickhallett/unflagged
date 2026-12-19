@@ -13,15 +13,15 @@ pub fn output_schema() -> Value {
         "properties": {
             "opportunity": {
                 "type": "string",
-                "description": "Concise plain-text summary of concrete new capabilities in the evidence that replace a workaround or improve workflows, or an explicit statement that none is evidenced."
+                "description": "One direct plain English sentence (ideally 120-180 characters) naming the user or team benefit from a new capability in the evidence rather than restating the feature, or stating none is evidenced."
             },
             "compatibility": {
                 "type": "string",
-                "description": "Concise plain-text summary of changes that may break existing jobs, scripts, flags, or defaults, distinguishing observed facts from claims and blind spots."
+                "description": "One direct plain English sentence (ideally 120-180 characters) naming how observed changes could break existing jobs or automation, keeping facts distinct from claims and noting failed-probe blind spots."
             },
             "verify": {
                 "type": "string",
-                "description": "Concise plain-text list of runtime unknowns, unverified upstream claims, or failed probes to test before adopting the change."
+                "description": "One direct plain English sentence (ideally 120-180 characters) naming the specific runtime unknowns, failed probes, or unproven upstream claims the team should test before upgrading."
             }
         }
     })

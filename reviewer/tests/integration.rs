@@ -139,21 +139,21 @@ EOF
         .lines()
         .map(ToOwned::to_owned)
         .collect();
-    assert_eq!(args.len(), 17, "unexpected argument list: {args:?}");
+    assert_eq!(args.len(), 15, "unexpected argument list: {args:?}");
     assert_eq!(args[0], "exec");
     assert_eq!(args[1], "--ephemeral");
     assert_eq!(args[2], "--sandbox");
     assert_eq!(args[3], "read-only");
     assert_eq!(args[4], "--ignore-user-config");
-    assert_eq!(args[5], "--ignore-rules");
-    assert_eq!(args[6], "--no-subagents");
-    assert_eq!(args[7], "--skip-git-repo-check");
-    assert_eq!(args[8], "--color");
-    assert_eq!(args[9], "never");
-    assert_eq!(args[10], "--cd");
-    assert_eq!(args[12], "--output-schema");
-    assert_eq!(args[14], "--output-last-message");
-    assert_eq!(args[16], "-");
+    assert_eq!(args[5], "--skip-git-repo-check");
+    assert_eq!(args[6], "--color");
+    assert_eq!(args[7], "never");
+    assert_eq!(args[8], "--cd");
+    assert_eq!(args[10], "--output-schema");
+    assert_eq!(args[12], "--output-last-message");
+    assert_eq!(args[14], "-");
+    assert!(!args.iter().any(|arg| arg == "--no-subagents"));
+    assert!(!args.iter().any(|arg| arg == "--ignore-rules"));
 
     assert_eq!(
         fs::read_to_string(&cwd_count_file)
