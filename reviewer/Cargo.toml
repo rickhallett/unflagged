@@ -1,0 +1,12 @@
+[package]
+name = "unflagged-review"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Read-only model review layer for Unflagged release evidence."
+
+[dependencies]
+anyhow = "1"
+serde_json = "1"
+tempfile = "3"
+wait-timeout = "0.2"
