@@ -125,3 +125,56 @@ fn inverted_or_partial_ranges_fail_before_network_access() {
         assert!(out.stdout.is_empty());
     }
 }
+
+#[test]
+fn closed_reader_leaves_the_next_notification_pending() {
+    let dir = tempfile::tempdir().unwrap();
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let status = cli()
+        .current_dir(dir.path())
+        .env("PATH", dir.path())
+        .args(["check", "codex", "--state", "scan.json"])
+        .stdout(writer)
+        .output()
+        .unwrap();
+    assert_eq!(status.status.code(), Some(1));
+    assert!(!dir.path().join("scan.json").exists());
+}
+
+#[test]
+fn never_ignore_workflow_context() {
+    let out = cli()
+        .args(["diff", "before", "after", "--context", "jobs"])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(
+        String::from_utf8(out.stderr)
+            .unwrap()
+            .contains("--review or --brief")
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn release_facts_include_notes_without_terminal_escapes() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let exe = dir.path().join("curl");
+    fs::write(&exe,r#"#!/bin/sh
+echo '[{"tag_name":"v1.0.0","draft":false,"prerelease":false},{"tag_name":"v1.0.1","draft":false,"prerelease":false,"body":"New output format\u001b[2J","html_url":"https://github.com/example"}]'
+"#).unwrap();
+    fs::set_permissions(&exe, fs::Permissions::from_mode(0o700)).unwrap();
+    let out = cli()
+        .env("PATH", dir.path())
+        .args([
+            "explain", "pi", "--from", "1.0.0", "--to", "1.0.1", "--facts",
+        ])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("New output format"));
+    assert!(!text.contains('\x1b'));
+}

@@ -106,6 +106,10 @@ fn run(action: Action, json: bool, trace: bool) -> Result<ExitCode> {
                 !command.chars().any(char::is_control),
                 "invalid command label"
             );
+            ensure!(
+                opts.context.is_none() || review || opts.brief,
+                "diff --context requires --review or --brief"
+            );
             let read = |p: &PathBuf| {
                 fs::read_to_string(p).with_context(|| format!("read {}", p.display()))
             };

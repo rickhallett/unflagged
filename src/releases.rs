@@ -2,6 +2,7 @@
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, process::Command};
+use unflagged::inventory::version;
 
 pub fn fetch(tool: &str, from: Option<&str>, to: Option<&str>) -> Result<Value> {
     let repo = match tool {
@@ -61,19 +62,6 @@ pub fn fetch(tool: &str, from: Option<&str>, to: Option<&str>) -> Result<Value> 
         "large release range; split it at an intermediate version"
     );
     Ok(json!({"tool":tool,"from":from,"to":to,"source":url,"releases":notes}))
-}
-
-fn version(v: &str) -> Option<[u64; 3]> {
-    let mut parts = v.split('.');
-    let mut result = [0; 3];
-    for n in &mut result {
-        let s = parts.next()?;
-        *n = s.parse().ok()?;
-        if n.to_string() != s {
-            return None;
-        }
-    }
-    parts.next().is_none().then_some(result)
 }
 
 fn select(rows: &[Value], prefix: &str, from: [u64; 3], to: [u64; 3]) -> Result<Vec<Value>> {

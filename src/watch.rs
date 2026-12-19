@@ -64,32 +64,37 @@ pub fn check(tool: Option<&str>, path: Option<&Path>, json_output: bool) -> Resu
         }
         records.push(row);
     }
-    if let Some(path) = path
-        && !changed.is_empty()
-    {
-        state.save(path)?;
-    }
+    let mut out = std::io::stdout().lock();
     let incomplete = records.iter().all(|r| r["status"] == "missing")
         || records.iter().any(|r| r["status"] == "unknown");
     if json_output {
-        println!(
+        writeln!(
+            out,
             "{}",
             json!({"schema_version":1,"kind":"check","records":records,"changed":changed,"complete":!incomplete})
-        );
+        )?;
     } else {
         for r in &records {
             let get = |k: &str| r[k].as_str().unwrap_or("—");
             if changed.contains(&get("tool")) {
-                println!(
+                writeln!(
+                    out,
                     "{:<8} {:<12} → {:<12} {}  {}",
                     get("tool"),
                     get("installed"),
                     get("latest"),
                     get("status"),
                     r["reason"].as_str().unwrap_or("")
-                );
+                )?;
             }
         }
+    }
+    // Commit only after the complete report made it to the output stream.
+    out.flush()?;
+    if let Some(path) = path
+        && !changed.is_empty()
+    {
+        state.save(path)?;
     }
     Ok(if incomplete {
         ExitCode::from(3)

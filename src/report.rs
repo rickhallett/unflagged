@@ -20,7 +20,7 @@ pub fn demo() -> Result<Value> {
 #[derive(clap::Args, Default)]
 pub struct Options {
     /// Print evidence without sending it to a model.
-    #[arg(long, conflicts_with = "brief")]
+    #[arg(long, conflicts_with_all = ["brief","context"])]
     pub facts: bool,
     /// Print the review prompt for your own agent instead of running Codex.
     #[arg(long)]
@@ -48,14 +48,14 @@ pub fn render(
         let prompt = unflagged_review::brief(&doc["evidence"], context);
         if json_mode {
             doc["brief"] = json!(prompt);
-            println!("{doc}");
+            writeln!(io::stdout(), "{doc}")?;
         } else {
-            print!("{prompt}");
+            write!(io::stdout(), "{prompt}")?;
         }
         return Ok(());
     }
     if !json_mode {
-        facts(kind, &doc["evidence"]);
+        facts(kind, &doc["evidence"], opts.facts)?;
         io::stdout().flush()?;
     }
     if !opts.facts {
@@ -75,7 +75,8 @@ pub fn render(
                 ("compatibility", "COMPATIBILITY"),
                 ("verify", "VERIFY"),
             ] {
-                println!(
+                writeln!(
+                    io::stdout(),
                     "\n{title}\n{}",
                     review[key]
                         .as_str()
@@ -83,57 +84,76 @@ pub fn render(
                         .split_whitespace()
                         .collect::<Vec<_>>()
                         .join(" ")
-                );
+                )?;
             }
         }
         doc["analysis"] = review;
     }
     if json_mode {
-        println!("{doc}");
+        writeln!(io::stdout(), "{doc}")?;
     }
     Ok(())
 }
 
-fn facts(kind: &str, evidence: &Value) {
+fn facts(kind: &str, evidence: &Value, include_notes: bool) -> Result<()> {
     if kind != "diff" {
         let label = match evidence["tool"].as_str() {
             Some("codex") => "Codex",
             Some("claude") => "Claude Code",
             _ => "Pi",
         };
-        println!(
+        writeln!(
+            io::stdout(),
             "{label} {} → {}\n",
             evidence["from"].as_str().unwrap(),
             evidence["to"].as_str().unwrap()
-        );
+        )?;
     }
     if kind == "demo" {
-        println!("  {:<20} unchanged", "codex --help");
+        writeln!(io::stdout(), "  {:<20} unchanged", "codex --help")?;
     }
     if let Some(changes) = evidence["changes"].as_array() {
         if changes.is_empty() {
-            println!("No long options added or removed.");
+            writeln!(io::stdout(), "No long options added or removed.")?;
         }
         for change in changes {
             let marker = if change["kind"] == "added" { "+" } else { "-" };
-            println!(
+            writeln!(
+                io::stdout(),
                 "  {:<20} {marker} {}",
                 change["command"].as_str().unwrap_or("?"),
                 change["flag"].as_str().unwrap_or("?")
-            );
+            )?;
         }
     }
     if kind == "demo" {
-        println!("\n  Parser checks        rejected before · accepted after");
-        println!("  Release notes        separate approval for unsandboxed retries");
+        writeln!(
+            io::stdout(),
+            "\n  Parser checks        rejected before · accepted after"
+        )?;
+        writeln!(
+            io::stdout(),
+            "  Release notes        separate approval for unsandboxed retries"
+        )?;
     }
     if let Some(releases) = evidence["releases"].as_array() {
         for release in releases {
-            println!(
+            writeln!(
+                io::stdout(),
                 "  {}  {}",
                 release["version"].as_str().unwrap(),
                 release["url"].as_str().unwrap()
-            );
+            )?;
+            if include_notes {
+                let clean: String = release["notes"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .chars()
+                    .filter(|&c| !c.is_control() || matches!(c, '\n' | '\t'))
+                    .collect();
+                writeln!(io::stdout(), "\n{clean}\n")?;
+            }
         }
     }
+    Ok(())
 }
