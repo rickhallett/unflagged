@@ -63,3 +63,5 @@ fn option_row(line: &str) -> Option<&str> {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.')))
     .then_some(name)
 }
+
+pub mod inventory;
