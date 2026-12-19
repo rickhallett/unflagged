@@ -178,3 +178,17 @@ echo '[{"tag_name":"v1.0.0","draft":false,"prerelease":false},{"tag_name":"v1.0.
     assert!(text.contains("New output format"));
     assert!(!text.contains('\x1b'));
 }
+
+#[test]
+fn readme_demo_keeps_the_measured_output_before_the_live_judgement() {
+    let readme = include_str!("../README.md");
+    let output = cli().args(["demo", "--facts"]).output().unwrap();
+    assert!(output.status.success());
+    let facts = String::from_utf8(output.stdout).unwrap();
+    let example = readme.split_once("$ unflagged demo\n\n").unwrap().1;
+    assert!(
+        example.starts_with(&facts),
+        "refresh the measured README example"
+    );
+    assert!(example[facts.len()..].starts_with("\nOPPORTUNITY"));
+}
