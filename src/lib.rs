@@ -1,5 +1,7 @@
 //! Compare long options advertised in command help.
 
+pub mod inventory;
+
 use std::collections::BTreeSet;
 
 use anyhow::{Context, Result, ensure};
