@@ -100,7 +100,8 @@ fn matches_install(real: &Path, target: &Path, shim: bool, tool: &str, installed
             .any(|dir| dir.ends_with(Path::new("installs").join(tool).join(installed)))
 }
 
-fn version(value: &str) -> Option<[u64; 3]> {
+/// Parse a stable three-part version without accepting prefixes or prereleases.
+pub fn version(value: &str) -> Option<[u64; 3]> {
     let mut parts = value.split('.');
     let mut numbers = [0; 3];
     for number in &mut numbers {
