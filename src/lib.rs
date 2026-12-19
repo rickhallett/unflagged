@@ -63,3 +63,10 @@ fn option_row(line: &str) -> Option<&str> {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.')))
     .then_some(name)
 }
+
+/// Recorded help and parser evidence. Does not run Codex or read user files.
+pub fn demo() -> Result<serde_json::Value> {
+    Ok(serde_json::from_str(include_str!(
+        "../tests/fixtures/codex.json"
+    ))?)
+}
