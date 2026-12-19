@@ -4,6 +4,17 @@ use serde_json::{Value, json};
 use std::{collections::BTreeMap, process::Command};
 use unflagged::inventory::version;
 
+// A single release can include hundreds of build assets. Skip them during
+// deserialization so they never reach the report or the review prompt.
+#[derive(serde::Deserialize)]
+struct Release {
+    draft: bool,
+    prerelease: bool,
+    tag_name: String,
+    html_url: Option<String>,
+    body: Option<String>,
+}
+
 pub fn fetch(tool: &str, from: Option<&str>, to: Option<&str>) -> Result<Value> {
     let repo = match tool {
         "codex" => "openai/codex",
@@ -38,22 +49,27 @@ pub fn fetch(tool: &str, from: Option<&str>, to: Option<&str>) -> Result<Value> 
         .args([
             "-q",
             "-fsS",
+            "--compressed",
             "--connect-timeout",
             "5",
             "--max-time",
             "20",
             "--max-filesize",
-            "8388608",
+            "25165824",
             &url,
         ])
         .output()
         .context("start curl to read GitHub releases")?;
     ensure!(
+        output.status.code() != Some(63),
+        "{repo} release metadata exceeded the 24 MiB transfer limit"
+    );
+    ensure!(
         output.status.success(),
         "could not fetch {repo} releases (curl exit {}); check connection or public GitHub API limits",
         output.status.code().unwrap_or(-1)
     );
-    let releases: Vec<Value> =
+    let releases: Vec<Release> =
         serde_json::from_slice(&output.stdout).context("expected a GitHub release list")?;
     let prefix = if tool == "codex" { "rust-v" } else { "v" };
     let notes = select(&releases, prefix, a, b)?;
@@ -64,17 +80,14 @@ pub fn fetch(tool: &str, from: Option<&str>, to: Option<&str>) -> Result<Value> 
     Ok(json!({"tool":tool,"from":from,"to":to,"source":url,"releases":notes}))
 }
 
-fn select(rows: &[Value], prefix: &str, from: [u64; 3], to: [u64; 3]) -> Result<Vec<Value>> {
+fn select(rows: &[Release], prefix: &str, from: [u64; 3], to: [u64; 3]) -> Result<Vec<Value>> {
     let mut found_start = false;
     let mut versions = BTreeMap::new();
     for row in rows {
-        if row["draft"] != false || row["prerelease"] != false {
+        if row.draft || row.prerelease {
             continue;
         }
-        let Some(tag) = row["tag_name"]
-            .as_str()
-            .and_then(|t| t.strip_prefix(prefix))
-        else {
+        let Some(tag) = row.tag_name.strip_prefix(prefix) else {
             continue;
         };
         let Some(key) = version(tag) else { continue };
@@ -82,10 +95,11 @@ fn select(rows: &[Value], prefix: &str, from: [u64; 3], to: [u64; 3]) -> Result<
         if key <= from || key > to {
             continue;
         }
-        let notes = row["body"].as_str().unwrap_or("").trim();
+        let notes = row.body.as_deref().unwrap_or("").trim();
         ensure!(!notes.is_empty(), "release notes missing for {tag}");
-        let link = row["html_url"]
-            .as_str()
+        let link = row
+            .html_url
+            .as_deref()
             .filter(|v| v.starts_with("https://github.com/") && !v.chars().any(char::is_control))
             .context("release has no GitHub link")?;
         let entry = json!({"version":tag,"url":link,"notes":notes});
@@ -104,13 +118,13 @@ fn select(rows: &[Value], prefix: &str, from: [u64; 3], to: [u64; 3]) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn item(tag: &str) -> Value {
-        json!({"draft":false,"prerelease":false,"tag_name":tag,"html_url":"https://github.com/example","body":"release notes"})
+    fn item(tag: &str) -> Release {
+        serde_json::from_value(json!({"draft":false,"prerelease":false,"tag_name":tag,"html_url":"https://github.com/example","body":"release notes","assets":[{"url":"unused"}]})).unwrap()
     }
     #[test]
     fn keeps_intermediate_changes_but_excludes_the_installed_version() {
         let mut preview = item("v1.0.5");
-        preview["prerelease"] = json!(true);
+        preview.prerelease = true;
         let values = [
             item("v1.0.10"),
             item("v1.0.0"),
@@ -127,7 +141,7 @@ mod tests {
     fn incomplete_ranges_and_empty_notes_are_errors() {
         let mut rows = [item("rust-v1.0.0"), item("rust-v1.0.1")];
         assert!(select(&rows, "rust-v", [0, 9, 9], [1, 0, 1]).is_err());
-        rows[1]["body"] = json!(" ");
+        rows[1].body = Some(" ".into());
         assert!(select(&rows, "rust-v", [1, 0, 0], [1, 0, 1]).is_err());
     }
 }

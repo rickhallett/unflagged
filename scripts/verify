@@ -1,0 +1,13 @@
+#!/bin/sh
+# Run from a clean checkout. Live probes and model calls are separate opt-ins.
+set -eu
+cd "$(dirname "$0")/.."
+printf '\n== Format ==\n'
+cargo fmt --all -- --check
+printf '\n== Lint ==\n'
+cargo clippy --workspace --locked --all-targets -- -D warnings
+printf '\n== Workspace tests ==\n'
+cargo test --workspace --locked
+printf '\n== CLI smoke test ==\n'
+cargo run --quiet --locked -- demo --facts --trace
+printf '\n== Local verification passed ==\n'
