@@ -1,5 +1,7 @@
 //! Compare long options advertised in command help.
 
+pub mod inventory;
+
 use std::collections::BTreeSet;
 
 use anyhow::{Context, Result, ensure};
@@ -64,4 +66,9 @@ fn option_row(line: &str) -> Option<&str> {
     .then_some(name)
 }
 
-pub mod inventory;
+/// Recorded help and parser evidence. Does not run Codex or read user files.
+pub fn demo() -> Result<serde_json::Value> {
+    Ok(serde_json::from_str(include_str!(
+        "../tests/fixtures/codex.json"
+    ))?)
+}

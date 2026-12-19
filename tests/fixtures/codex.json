@@ -1,0 +1,17 @@
+{
+  "tool": "codex",
+  "from": "0.178.0",
+  "to": "0.179.0",
+  "changes": [
+    {"command": "codex exec", "flag": "--no-subagents", "kind": "added"},
+    {"command": "codex exec", "flag": "--subagents", "kind": "added"},
+    {"command": "codex app-server", "flag": "--log-dir", "kind": "added"}
+  ],
+  "top_level_help_identical": true,
+  "probes": [
+    {"args": ["exec", "--no-subagents", "--help"], "from": "rejected", "to": "accepted"},
+    {"args": ["exec", "--subagents", "--help"], "from": "rejected", "to": "accepted"},
+    {"args": ["app-server", "--log-dir", ".", "--help"], "from": "rejected", "to": "accepted"}
+  ],
+  "negative_control": {"args": ["exec", "--unflagged-false-control", "--help"], "from": "rejected", "to": "rejected"}
+}
