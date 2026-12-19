@@ -1,8 +1,10 @@
+mod releases;
+mod report;
 mod watch;
 
 use anyhow::{Context, Result, ensure};
 use clap::{Parser, Subcommand};
-use serde_json::{Value, json};
+use serde_json::json;
 use std::{fs, path::PathBuf, process::ExitCode, time::Instant};
 
 #[derive(Parser)]
@@ -23,6 +25,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Action {
+    /// Ask Codex to assess a recorded change for a mixed-version team.
+    Demo {
+        #[command(flatten)]
+        review: report::Options,
+    },
     /// Check active versions against mise. Never install an update.
     Check {
         #[arg(value_parser=["codex","claude","pi"])]
@@ -31,6 +38,17 @@ enum Action {
         #[arg(long)]
         state: Option<PathBuf>,
     },
+    /// Review real GitHub releases using Codex. Defaults to the pending update.
+    Explain {
+        #[arg(value_parser=["codex","claude","pi"])]
+        tool: String,
+        #[arg(long, requires = "to")]
+        from: Option<String>,
+        #[arg(long, requires = "from")]
+        to: Option<String>,
+        #[command(flatten)]
+        review: report::Options,
+    },
     /// Compare long options in two saved help files.
     Diff {
         before: PathBuf,
@@ -38,13 +56,18 @@ enum Action {
         /// Name the command that produced both files.
         #[arg(long, default_value = "command")]
         command: String,
+        /// Send the option changes and context to Codex.
+        #[arg(long, conflicts_with_all=["brief","facts"])]
+        review: bool,
+        #[command(flatten)]
+        opts: report::Options,
     },
 }
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let start = Instant::now();
-    let result = run(&cli);
+    let result = run(cli.action, cli.json, cli.trace);
     if cli.trace {
         eprintln!("unflagged · {} ms", start.elapsed().as_millis());
     }
@@ -57,13 +80,27 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(cli: &Cli) -> Result<ExitCode> {
-    match &cli.action {
-        Action::Check { tool, state } => watch::check(tool.as_deref(), state.as_deref(), cli.json),
+fn run(action: Action, json: bool, trace: bool) -> Result<ExitCode> {
+    match action {
+        Action::Check { tool, state } => {
+            return watch::check(tool.as_deref(), state.as_deref(), json);
+        }
+        Action::Demo { review } => report::render("demo", report::demo()?, &review, json, trace)?,
+        Action::Explain {
+            tool,
+            from,
+            to,
+            review,
+        } => {
+            let evidence = releases::fetch(&tool, from.as_deref(), to.as_deref())?;
+            report::render("explain", evidence, &review, json, trace)?;
+        }
         Action::Diff {
             before,
             after,
             command,
+            review,
+            mut opts,
         } => {
             ensure!(
                 !command.chars().any(char::is_control),
@@ -72,33 +109,11 @@ fn run(cli: &Cli) -> Result<ExitCode> {
             let read = |p: &PathBuf| {
                 fs::read_to_string(p).with_context(|| format!("read {}", p.display()))
             };
-            let changes = unflagged::compare_help(command, &read(before)?, &read(after)?)?;
+            let changes = unflagged::compare_help(&command, &read(&before)?, &read(&after)?)?;
             let evidence = json!({"command":command,"changes":changes});
-            if cli.json {
-                println!(
-                    "{}",
-                    json!({"schema_version":1,"kind":"diff","evidence": evidence})
-                );
-            } else {
-                show_changes(&evidence);
-            }
-            Ok(ExitCode::SUCCESS)
+            opts.facts = !review;
+            report::render("diff", evidence, &opts, json, trace)?;
         }
     }
-}
-
-fn show_changes(evidence: &Value) {
-    if let Some(changes) = evidence["changes"].as_array() {
-        if changes.is_empty() {
-            println!("No long options added or removed.");
-        }
-        for change in changes {
-            let marker = if change["kind"] == "added" { "+" } else { "-" };
-            println!(
-                "  {:<20} {marker} {}",
-                change["command"].as_str().unwrap_or("?"),
-                change["flag"].as_str().unwrap_or("?")
-            );
-        }
-    }
+    Ok(ExitCode::SUCCESS)
 }

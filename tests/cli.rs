@@ -43,3 +43,85 @@ fn saved_captures_produce_structured_facts_and_trace_goes_to_stderr() {
     assert_eq!(v["evidence"]["changes"][0]["flag"], "--after");
     assert_eq!(v["evidence"]["changes"][1]["kind"], "removed");
 }
+
+#[test]
+fn demo_evidence_and_prompt_need_no_model() {
+    let temp = tempfile::tempdir().unwrap();
+    for mode in ["--facts", "--brief"] {
+        let result = cli()
+            .env("PATH", temp.path())
+            .args(["demo", mode, "--json"])
+            .output()
+            .unwrap();
+        assert!(result.status.success());
+        let doc: Value = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(doc["evidence"]["changes"].as_array().unwrap().len(), 3);
+        assert!(doc.get("analysis").is_none());
+        assert_eq!(doc.get("brief").is_some(), mode == "--brief");
+    }
+}
+
+#[test]
+fn failed_model_never_returns_a_canned_answer() {
+    let temp = tempfile::tempdir().unwrap();
+    let result = cli()
+        .env("PATH", temp.path())
+        .args(["demo", "--json"])
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
+    assert!(
+        String::from_utf8(result.stderr)
+            .unwrap()
+            .contains("--brief")
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn demo_calls_the_reviewer_with_the_supplied_workflow() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let exe = dir.path().join("codex");
+    fs::write(&exe,r#"#!/bin/sh
+set -eu
+while [ "$1" != "--output-last-message" ]; do shift; done
+input=$(/bin/cat)
+case "$input" in
+    *"overnight queue"*"--no-subagents"*) ;;
+    *) exit 1 ;;
+esac
+echo '{"opportunity":"Reduce duplicate work","compatibility":"Hold the shared change","verify":"Check a real job"}' > "$2"
+"#).unwrap();
+    fs::set_permissions(&exe, fs::Permissions::from_mode(0o700)).unwrap();
+    let out = cli()
+        .env("PATH", dir.path())
+        .args(["demo", "--json", "--context", "overnight queue"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{:?}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let doc: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(doc["analysis"]["opportunity"], "Reduce duplicate work");
+    assert_eq!(doc["evidence"]["top_level_help_identical"], true);
+}
+
+#[test]
+fn inverted_or_partial_ranges_fail_before_network_access() {
+    for args in [
+        vec!["--from", "1.0.0"],
+        vec!["--from", "1.0.0", "--to", "0.1.0"],
+    ] {
+        let out = cli()
+            .args(["explain", "pi", "--facts"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(!out.status.success());
+        assert!(out.stdout.is_empty());
+    }
+}
